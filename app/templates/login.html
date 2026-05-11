@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-layout">
+    <div class="hero-panel">
+        <h1>Smart Task Management</h1>
+        <p>Manage tasks, track status, and view live updates in one place.</p>
+    </div>
+    <div class="card auth-card">
+        <h2>Login</h2>
+        <form method="POST">
+            <input type="email" name="email" placeholder="Email" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button type="submit">Login</button>
+        </form>
+        <p class="muted">New here? <a href="{{ url_for('auth.register') }}">Create account</a></p>
+    </div>
+</div>
+{% endblock %}

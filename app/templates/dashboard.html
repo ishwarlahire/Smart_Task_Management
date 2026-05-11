@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+    <div>
+        <h2>Dashboard</h2>
+        <p class="muted">Welcome, {{ current_user.username }}</p>
+    </div>
+    <a class="logout-link" href="{{ url_for('auth.logout') }}">Logout</a>
+</div>
+
+<div class="stats-grid">
+    <div class="card stat-card">
+        <h3>Total Tasks</h3>
+        <div class="stat-value">{{ analytics.total_tasks }}</div>
+    </div>
+    <div class="card stat-card">
+        <h3>Completed</h3>
+        <div class="stat-value">{{ analytics.completed_tasks }}</div>
+    </div>
+    <div class="card stat-card">
+        <h3>Pending</h3>
+        <div class="stat-value">{{ analytics.pending_tasks }}</div>
+    </div>
+    <div class="card stat-card">
+        <h3>Completion %</h3>
+        <div class="stat-value">{{ analytics.completion_percentage }}%</div>
+    </div>
+</div>
+
+<div class="content-grid">
+    <div class="card">
+        <h3>Add Task</h3>
+        <form id="taskForm">
+            <input type="text" id="title" placeholder="Task title" required>
+            <textarea id="description" placeholder="Description" rows="3"></textarea>
+            <div class="form-row">
+                <select id="priority">
+                    <option>Low</option>
+                    <option selected>Medium</option>
+                    <option>High</option>
+                </select>
+                <select id="status">
+                    <option selected>Pending</option>
+                    <option>Completed</option>
+                </select>
+            </div>
+            <button type="submit">Add Task</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Live Update</h3>
+        <p id="socketStatus" class="muted">Waiting for real-time updates...</p>
+        <p class="muted">Whenever a task is added, updated, or deleted, the page refreshes automatically.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <h3>Your Tasks</h3>
+        <span class="muted">Latest tasks first</span>
+    </div>
+
+    <div id="taskList" class="task-list">
+        {% for task in tasks %}
+            <div class="task-item" data-task-id="{{ task.id }}">
+                <div class="task-title-row">
+                    <strong>{{ task.title }}</strong>
+                    <span class="badge {{ task.status|lower }}">{{ task.status }}</span>
+                </div>
+                <p>{{ task.description or 'No description provided.' }}</p>
+                <small>Priority: {{ task.priority }} | Created: {{ task.created_at }}</small>
+                <div class="task-actions">
+                    <button type="button" class="secondary-btn" onclick="editTask({{ task.id }}, {{ task.title|tojson }}, {{ (task.description or '')|tojson }}, {{ task.priority|tojson }}, {{ task.status|tojson }})">Edit</button>
+                    <button type="button" class="danger-btn" onclick="deleteTask({{ task.id }})">Delete</button>
+                </div>
+            </div>
+        {% else %}
+            <p class="muted">No tasks available yet.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+const socket = io();
+
+socket.on("connect", function() {
+    document.getElementById("socketStatus").innerText = "Connected to live updates.";
+});
+
+socket.on("task_updated", function(data) {
+    document.getElementById("socketStatus").innerText = data.message + " — refreshing...";
+    setTimeout(() => window.location.reload(), 250);
+});
+
+document.getElementById("taskForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const payload = {
+        title: document.getElementById("title").value.trim(),
+        description: document.getElementById("description").value.trim(),
+        priority: document.getElementById("priority").value,
+        status: document.getElementById("status").value
+    };
+
+    const response = await fetch("/tasks/api", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+    });
+
+    if (response.ok) {
+        window.location.reload();
+    } else {
+        const data = await response.json();
+        alert(data.error || "Something went wrong");
+    }
+});
+
+async function editTask(id, currentTitle, currentDescription, currentPriority, currentStatus) {
+    const title = prompt("Task title:", currentTitle);
+    if (title === null) return;
+
+    const description = prompt("Task description:", currentDescription);
+    if (description === null) return;
+
+    const priority = prompt("Priority (Low / Medium / High):", currentPriority);
+    if (priority === null) return;
+
+    const status = prompt("Status (Pending / Completed):", currentStatus);
+    if (status === null) return;
+
+    const response = await fetch(`/tasks/api/${id}`, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+            priority: priority.trim(),
+            status: status.trim()
+        })
+    });
+
+    if (response.ok) {
+        window.location.reload();
+    } else {
+        const data = await response.json();
+        alert(data.error || "Could not update task");
+    }
+}
+
+async function deleteTask(id) {
+    const ok = confirm("Delete this task?");
+    if (!ok) return;
+
+    const response = await fetch(`/tasks/api/${id}`, {
+        method: "DELETE"
+    });
+
+    if (response.ok) {
+        window.location.reload();
+    } else {
+        const data = await response.json();
+        alert(data.error || "Could not delete task");
+    }
+}
+</script>
+{% endblock %}
